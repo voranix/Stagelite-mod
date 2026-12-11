@@ -212,5 +212,10 @@
   "item.stagelite.drink_orange": "Orange Drink",
   "item.stagelite.drink_lime": "Lime Drink",
   "item.stagelite.empty_cup": "Empty Cup",
-  "entity.stagelite.seat": "Seat"
+  "entity.stagelite.seat": "Seat",
+  "gui.stagelite.slide_prev": "< Previous",
+  "gui.stagelite.slide_next": "Next >",
+  "gui.stagelite.slide_label": "Slide %s of %s  (arrow keys)",
+  "gui.stagelite.slide_hint": "Slideshow: paste several links separated by a space",
+  "tip.stagelite.slides": "Go to the previous or next slide. Each link in the box (image, video, YouTube) is one slide. Arrow keys work too."
 }

@@ -167,7 +167,8 @@ public final class VideoScreens {
 
         for (StageLightBlockEntity be : wanted) {
             LightData d = be.data;
-            String url = normalize(d.url);
+            String cur = LightData.currentSlide(d.url, d.slide);
+            String url = normalize(cur);
             if (url == null) {
                 continue; // link corto de TikTok: se esta resolviendo
             }
@@ -183,11 +184,11 @@ public final class VideoScreens {
                 s.w = size[0];
                 s.h = size[1];
                 s.browser = browser;
-                s.url = d.url;
+                s.url = cur;
                 s.restart = d.track;
                 ACTIVE.put(be, s);
-            } else if (!s.url.equals(d.url) || s.restart != d.track) {
-                s.url = d.url;
+            } else if (!s.url.equals(cur) || s.restart != d.track) {
+                s.url = cur;
                 s.restart = d.track;
                 s.age = 0;
                 s.lastState = "";

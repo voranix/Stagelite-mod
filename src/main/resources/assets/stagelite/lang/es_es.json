@@ -212,5 +212,10 @@
   "item.stagelite.drink_orange": "Bebida naranja",
   "item.stagelite.drink_lime": "Bebida limón",
   "item.stagelite.empty_cup": "Vaso vacío",
-  "entity.stagelite.seat": "Asiento"
+  "entity.stagelite.seat": "Asiento",
+  "gui.stagelite.slide_prev": "< Anterior",
+  "gui.stagelite.slide_next": "Siguiente >",
+  "gui.stagelite.slide_label": "Diapositiva %s de %s  (flechas del teclado)",
+  "gui.stagelite.slide_hint": "Presentación: pega varios links separados por un espacio",
+  "tip.stagelite.slides": "Pasa a la diapositiva anterior o siguiente. Cada link de la casilla (imagen, video, YouTube) es una diapositiva. También sirven las flechas del teclado."
 }

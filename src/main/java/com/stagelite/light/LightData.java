@@ -52,7 +52,10 @@ public class LightData {
     /** Parlante conectado a una pantalla: reproduce su audio (suma volumen y alcance). */
     public boolean linked = false;
     public long link = 0L;
-    public static final int MAX_URL = 256;
+    public static final int MAX_URL = 1024;
+    /** Presentacion: diapositiva actual (los links de "url" separados por espacio son las diapositivas). */
+    public int slide = 0;
+    public static final int MAX_SLIDE = 99;
 
     public void clamp() {
         color &= 0xFFFFFF;
@@ -68,20 +71,58 @@ public class LightData {
         yaw = Mth.clamp(yaw, -90, 90);
         track = Mth.clamp(track, 0, MAX_TRACK);
         aspect = Mth.clamp(aspect, 0, ASPECTS - 1);
+        slide = Mth.clamp(slide, 0, MAX_SLIDE);
         url = cleanUrl(url);
     }
 
-    /** Solo http/https, sin espacios ni caracteres raros, maximo 256. Si no es valido queda vacio. */
+    /** Los links de la casilla separados por espacio (una presentacion). */
+    public static String[] slideUrls(String url) {
+        if (url == null || url.isBlank()) {
+            return new String[0];
+        }
+        return url.trim().split("\\s+");
+    }
+
+    /** Link de la diapositiva actual. */
+    public static String currentSlide(String url, int slide) {
+        String[] all = slideUrls(url);
+        if (all.length == 0) {
+            return "";
+        }
+        return all[Mth.clamp(slide, 0, all.length - 1)];
+    }
+
+    /** Uno o varios links (separados por espacio); cada uno debe ser valido o todo queda vacio. */
     public static String cleanUrl(String u) {
         if (u == null) {
             return "";
         }
         u = u.trim();
-        if (u.matches("local:[0-9a-f]{24}")) {
-            return u;
-        }
         if (u.length() > MAX_URL) {
             return "";
+        }
+        String[] parts = slideUrls(u);
+        if (parts.length == 0) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (String p : parts) {
+            String c = cleanOneUrl(p);
+            if (c.isEmpty()) {
+                return "";
+            }
+            if (out.length() > 0) {
+                out.append(' ');
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    /** Solo http/https, sin espacios ni caracteres raros. Si no es valido queda vacio. */
+    private static String cleanOneUrl(String u) {
+        if (u.matches("local:[0-9a-f]{24}")) {
+            return u;
         }
         if (u.isEmpty()) {
             return "";
@@ -108,6 +149,7 @@ public class LightData {
         this.billboard = o.billboard;
         this.track = o.track;
         this.aspect = o.aspect;
+        this.slide = o.slide;
         this.skipAds = o.skipAds;
         this.linked = o.linked;
         this.link = o.link;
@@ -153,6 +195,7 @@ public class LightData {
         t.putBoolean("billboard", billboard);
         t.putInt("track", track);
         t.putInt("aspect", aspect);
+        t.putInt("slide", slide);
         t.putBoolean("skipAds", skipAds);
         t.putBoolean("linked", linked);
         t.putLong("link", link);
@@ -177,6 +220,7 @@ public class LightData {
         if (t.contains("billboard")) billboard = t.getBoolean("billboard");
         if (t.contains("track")) track = t.getInt("track");
         if (t.contains("aspect")) aspect = t.getInt("aspect");
+        if (t.contains("slide")) slide = t.getInt("slide");
         if (t.contains("skipAds")) skipAds = t.getBoolean("skipAds");
         if (t.contains("linked")) linked = t.getBoolean("linked");
         if (t.contains("link")) link = t.getLong("link");

@@ -259,6 +259,12 @@ public class StageLightScreen extends Screen {
                 }
             });
             addRenderableWidget(urlBox);
+            if (type.isVideo()) {
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.slide_prev"), btn -> slideStep(-1))
+                        .bounds(left, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.slide_next"), btn -> slideStep(1))
+                        .bounds(left + 74, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+            }
             if (!type.isVideo()) {
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.pick_file"), btn -> pickFile())
                         .bounds(left + PANEL_W - 126, top + 152, 126, 18)
@@ -339,8 +345,29 @@ public class StageLightScreen extends Screen {
         }
     }
 
+    /** Pasa de diapositiva (todos los jugadores lo ven). */
+    private void slideStep(int delta) {
+        int n = LightData.slideUrls(data.url).length;
+        if (n < 2) {
+            return;
+        }
+        data.slide = Mth.clamp(Math.min(data.slide, n - 1) + delta, 0, n - 1);
+        commit();
+    }
+
     @Override
     public boolean keyPressed(int key, int scancode, int mods) {
+        // Flechas / AvPag / RePag pasan las diapositivas mientras no se escribe en la casilla
+        if (type.isVideo() && (urlBox == null || !urlBox.isFocused())) {
+            if (key == 262 || key == 267 || key == 32) {
+                slideStep(1);
+                return true;
+            }
+            if (key == 263 || key == 266) {
+                slideStep(-1);
+                return true;
+            }
+        }
         // Enter en la casilla con una ruta de archivo (por ejemplo C:\fotos\logo.png)
         if (urlBox != null && urlBox.isFocused() && (key == 257 || key == 335)) {
             String t = urlBox.getValue().trim();
@@ -448,7 +475,7 @@ public class StageLightScreen extends Screen {
         this.renderBackground(g);
 
         // Fondo del panel
-        int bottom = top + (type.usesUrl() ? 190 : 148);
+        int bottom = top + (type.isVideo() ? 202 : type.usesUrl() ? 190 : 148);
         g.fill(left - 8, top - 24, left + PANEL_W + 8, bottom, 0xD0101014);
         g.fill(left - 8, top - 24, left + PANEL_W + 8, top - 23, 0xFF505058);
         g.fill(left - 8, bottom - 1, left + PANEL_W + 8, bottom, 0xFF505058);
@@ -465,6 +492,14 @@ public class StageLightScreen extends Screen {
         if (type.usesColor()) {
             g.drawString(this.font, Component.translatable("gui.stagelite.zone_color"), left, top + 124, 0x909098, false);
             g.drawString(this.font, Component.translatable("gui.stagelite.zone_beam"), left + FADER_PITCH * 3 + 8, top + 124, 0x909098, false);
+        }
+
+        if (type.isVideo()) {
+            int n = LightData.slideUrls(data.url).length;
+            Component msg = n >= 2
+                    ? Component.translatable("gui.stagelite.slide_label", Math.min(data.slide, n - 1) + 1, n)
+                    : Component.translatable("gui.stagelite.slide_hint");
+            g.drawString(this.font, msg, left + 152, top + 181, n >= 2 ? 0xFFD060 : 0x909098, false);
         }
 
         super.render(g, mouseX, mouseY, partialTick);
