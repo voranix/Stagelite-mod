@@ -55,7 +55,7 @@ public class LightData {
     public static final int MAX_URL = 1024;
     /** Presentacion: diapositiva actual (los links de "url" separados por espacio son las diapositivas). */
     public int slide = 0;
-    public static final int MAX_SLIDE = 99;
+    public static final int MAX_SLIDE = 199;
 
     public void clamp() {
         color &= 0xFFFFFF;
@@ -80,7 +80,22 @@ public class LightData {
         if (url == null || url.isBlank()) {
             return new String[0];
         }
-        return url.trim().split("\\s+");
+        String[] parts = url.trim().split("\\s+");
+        // Formato corto: "https://sitio/{nn}.jpg 84" = 84 diapositivas 01.jpg ... 84.jpg ({n} sin ceros)
+        if (isPattern(parts)) {
+            int count = Math.min(MAX_SLIDE + 1, Integer.parseInt(parts[1]));
+            String[] out = new String[count];
+            for (int i = 0; i < count; i++) {
+                out[i] = parts[0].replace("{nn}", String.format("%02d", i + 1)).replace("{n}", Integer.toString(i + 1));
+            }
+            return out;
+        }
+        return parts;
+    }
+
+    private static boolean isPattern(String[] parts) {
+        return parts.length == 2 && (parts[0].contains("{nn}") || parts[0].contains("{n}")) && parts[1].matches("[0-9]{1,3}")
+                && Integer.parseInt(parts[1]) >= 1;
     }
 
     /** Link de la diapositiva actual. */
@@ -101,9 +116,13 @@ public class LightData {
         if (u.length() > MAX_URL) {
             return "";
         }
-        String[] parts = slideUrls(u);
+        String[] parts = u.isEmpty() ? new String[0] : u.split("\\s+");
         if (parts.length == 0) {
             return "";
+        }
+        if (isPattern(parts)) {
+            String c = cleanOneUrl(parts[0]);
+            return c.isEmpty() ? "" : c + " " + parts[1];
         }
         StringBuilder out = new StringBuilder();
         for (String p : parts) {

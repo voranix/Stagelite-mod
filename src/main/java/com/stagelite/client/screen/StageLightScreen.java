@@ -264,6 +264,10 @@ public class StageLightScreen extends Screen {
                         .bounds(left, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.slide_next"), btn -> slideStep(1))
                         .bounds(left + 74, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                addRenderableWidget(Button.builder(Component.literal("-10"), btn -> slideStep(-10))
+                        .bounds(left + 148, top + 176, 28, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                addRenderableWidget(Button.builder(Component.literal("+10"), btn -> slideStep(10))
+                        .bounds(left + 178, top + 176, 28, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
             }
             if (!type.isVideo()) {
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.pick_file"), btn -> pickFile())
@@ -351,7 +355,7 @@ public class StageLightScreen extends Screen {
         if (n < 2) {
             return;
         }
-        data.slide = Mth.clamp(Math.min(data.slide, n - 1) + delta, 0, n - 1);
+        data.slide = Mth.clamp(Math.min(data.slide, n - 1) + (hasShiftDown() && Math.abs(delta) == 1 ? delta * 10 : delta), 0, n - 1);
         commit();
     }
 
@@ -499,7 +503,7 @@ public class StageLightScreen extends Screen {
             Component msg = n >= 2
                     ? Component.translatable("gui.stagelite.slide_label", Math.min(data.slide, n - 1) + 1, n)
                     : Component.translatable("gui.stagelite.slide_hint");
-            g.drawString(this.font, msg, left + 152, top + 181, n >= 2 ? 0xFFD060 : 0x909098, false);
+            g.drawString(this.font, msg, left + 212, top + 181, n >= 2 ? 0xFFD060 : 0x909098, false);
         }
 
         super.render(g, mouseX, mouseY, partialTick);
