@@ -13,6 +13,22 @@ public final class ClientSetup {
     private ClientSetup() {
     }
 
+    /** Experimental: cambia el user-agent de MCEF antes de que arranque su navegador. */
+    @SubscribeEvent
+    public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+        if (!com.stagelite.config.ClientConfig.SPOOF_USER_AGENT.get()) {
+            return;
+        }
+        try {
+            Class<?> mcef = Class.forName("com.cinemamod.mcef.MCEF");
+            Object settings = mcef.getMethod("getSettings").invoke(null);
+            settings.getClass().getMethod("setUserAgent", String.class).invoke(settings, com.stagelite.config.ClientConfig.USER_AGENT.get());
+            org.apache.logging.log4j.LogManager.getLogger("stagelite").info("StageLite: user-agent de MCEF cambiado");
+        } catch (Throwable t) {
+            org.apache.logging.log4j.LogManager.getLogger("stagelite").warn("StageLite: no se pudo cambiar el user-agent de MCEF: {}", t.toString());
+        }
+    }
+
     @SubscribeEvent
     public static void onItemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item event) {
         event.register((stack, tint) -> tint == 0 && stack.getItem() instanceof net.minecraft.world.item.DyeableLeatherItem d

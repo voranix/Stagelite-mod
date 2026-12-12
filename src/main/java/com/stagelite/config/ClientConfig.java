@@ -11,6 +11,8 @@ public final class ClientConfig {
     public static final ForgeConfigSpec.BooleanValue VIDEOS_ENABLED;
     public static final ForgeConfigSpec.IntValue VIDEO_MAX_SCREENS;
     public static final ForgeConfigSpec.IntValue VIDEO_WIDTH;
+    public static final ForgeConfigSpec.BooleanValue SPOOF_USER_AGENT;
+    public static final ForgeConfigSpec.ConfigValue<String> USER_AGENT;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -32,6 +34,13 @@ public final class ClientConfig {
         VIDEO_WIDTH = b
                 .comment("Resolucion horizontal del video (el alto sale en 16:9). Menos = mas fluido.")
                 .defineInRange("videoWidth", 854, 320, 1920);
+        SPOOF_USER_AGENT = b
+                .comment("EXPERIMENTAL: hace que el navegador de MCEF se presente como un Chrome reciente (para paginas como Canva que rechazan el navegador antiguo de MCEF).",
+                        "Afecta a todos los mods que usen MCEF en tu cliente. Requiere reiniciar el juego. Puede que la pagina igual no funcione.")
+                .define("spoofUserAgent", false);
+        USER_AGENT = b
+                .comment("User-agent que se usa si spoofUserAgent esta en true.")
+                .define("userAgent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36");
         SPEC = b.build();
     }
 
