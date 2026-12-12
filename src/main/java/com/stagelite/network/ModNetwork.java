@@ -6,7 +6,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(StageLite.MODID, "main"),
@@ -33,5 +33,7 @@ public final class ModNetwork {
                 UpdateLightPacket::encode, UpdateLightPacket::decode, UpdateLightPacket::handle);
         CHANNEL.registerMessage(id++, PresentationPacket.class,
                 PresentationPacket::encode, PresentationPacket::decode, PresentationPacket::handle);
+        CHANNEL.registerMessage(id++, BrowserInputPacket.class,
+                BrowserInputPacket::encode, BrowserInputPacket::decode, BrowserInputPacket::handle);
     }
 }

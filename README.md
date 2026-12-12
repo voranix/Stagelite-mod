@@ -4,13 +4,13 @@ Mod de **luces de escenario simples** para **Minecraft Forge 1.20.1**, pensado p
 
 Sin DMX ni software externo: color, brillo, efectos, movimiento y programación básica de shows, con un panel de faders como una mesa de luces.
 
-> **Estado: primera versión (0.9.29). El código nunca se ha compilado ni probado en el juego** (se escribió sin acceso a los repositorios de Forge). Es posible que haya que corregir algún error de compilación o detalle visual. Ver "Primer arranque".
+> **Estado: primera versión (0.9.30). El código nunca se ha compilado ni probado en el juego** (se escribió sin acceso a los repositorios de Forge). Es posible que haya que corregir algún error de compilación o detalle visual. Ver "Primer arranque".
 
 ## Obtener el .jar (sin instalar nada)
 
 1. Crea un repositorio en GitHub y sube todo el contenido de esta carpeta.
 2. Ve a la pestaña **Actions**. El workflow **Build StageLite** se ejecuta solo (o pulsa *Run workflow*).
-3. Cuando termine (unos minutos), entra en la ejecución y descarga el artefacto **stagelite-jar**: dentro está `stagelite-0.9.29.jar`.
+3. Cuando termine (unos minutos), entra en la ejecución y descarga el artefacto **stagelite-jar**: dentro está `stagelite-0.9.30.jar`.
 4. Pon ese `.jar` en la carpeta `mods` del servidor **y** de cada jugador (hace falta en ambos lados). Requiere Forge 1.20.1 (47.x).
 
 Si el workflow falla, abre el paso "Compilar": el mensaje dice qué línea corregir. Se puede pegar a Claude Code para que lo arregle.
@@ -27,7 +27,7 @@ Si el workflow falla, abre el paso "Compilar": el mensaje dice qué línea corre
 Se colocan mirando hacia la cara donde haces clic (en el techo apuntan hacia abajo). Son **indestructibles en supervivencia**: solo se quitan en creativo. Los jugadores sin permiso no pueden cambiarlas.
 
 
-## Dispositivos nuevos (0.9.29)
+## Dispositivos nuevos (0.9.30)
 
 Todos se colocan, se abren con clic derecho (solo staff) y se pueden meter en **grupos** (1-99), así que funcionan con la consola, las escenas, los shows y `/stagelite`.
 
@@ -152,7 +152,7 @@ Escenas y shows se guardan con el mundo. Solo afectan a luces **en chunks cargad
 Requisitos: **JDK 17**. El wrapper de Gradle (`gradlew`) no está incluido: abre la carpeta en IntelliJ como proyecto Gradle, o copia `gradlew`, `gradlew.bat` y `gradle/` del MDK oficial de Forge 1.20.1.
 
 ```
-./gradlew build        # genera build/libs/stagelite-0.9.29.jar
+./gradlew build        # genera build/libs/stagelite-0.9.30.jar
 ./gradlew runClient    # abre Minecraft con el mod para probar
 ./gradlew runServer    # servidor de pruebas
 ```
@@ -238,4 +238,5 @@ https://youtu.be/xxxxxxxxxxx
 - **Teclas** (Controles → StageLite, sin abrir el panel): AvPág siguiente, RePág anterior, Inicio play/pausa. En el panel: flechas, espacio y P.
 - **Permiso de presentador:** en `config/stagelite-common.toml`, `presenters = ["Nombre1", "Nombre2"]`. Si hay nombres, solo ellos (y nivel 4) pueden cambiar diapositivas o dar play; los demás con permiso de edición pueden configurar la pantalla pero **no** pasar diapositivas. Si la lista está vacía, vale el permiso de edición normal.
 - **Presentar una página web (por ejemplo un link de Canva en modo "Ver")**: pega el link como URL de la pantalla. *Siguiente/Anterior* (panel, teclas o `/stagelite next|prev`) envían la flecha derecha/izquierda a la página de cada jugador. No hay play/pausa ni cuenta atrás en ese modo, y cada jugador avanza por su cuenta (puede quedar desfasado).
+- **Navegador interactivo:** clic derecho (sin agacharte) a una pantalla o proyector con una página web abre una vista a pantalla completa con barra de dirección. Mouse, scroll y teclado funcionan como en un navegador, y todo lo que hace el presentador se repite en la página de los demás jugadores. Agachado + clic derecho abre el panel de configuración. Escape sale. Cada jugador carga su propia copia: un login o una página que cambia sola puede quedar distinta entre jugadores.
 - Las diapositivas de YouTube/TikTok no tienen fundido (la página se carga entera). Cada jugador necesita MCEF; el servidor no descarga los videos.

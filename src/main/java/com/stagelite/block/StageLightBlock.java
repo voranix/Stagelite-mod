@@ -247,6 +247,16 @@ public class StageLightBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (type.isVideo() && !serverPlayer.isShiftKeyDown() && StageLiteConfig.canPresent(serverPlayer)) {
+                BlockPos t = type == FixtureType.WALL ? com.stagelite.video.WallScreens.master(level, pos) : pos;
+                if (level.getBlockEntity(t) instanceof StageLightBlockEntity vb && !vb.data.url.isBlank()
+                        && !com.stagelite.video.SlideManifest.isSlideshow(vb.data.url)) {
+                    // Clic derecho a una pantalla con una pagina web: se abre el navegador interactivo (agachado = panel de configuracion)
+                    ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> serverPlayer),
+                            new com.stagelite.network.BrowserInputPacket(t, com.stagelite.network.BrowserInputPacket.OPEN, 0, 0, 0, ""));
+                    return InteractionResult.CONSUME;
+                }
+            }
             if (StageLiteConfig.canEdit(serverPlayer) || (type.isVideo() && StageLiteConfig.canPresent(serverPlayer))) {
                 BlockPos target = type == FixtureType.WALL ? com.stagelite.video.WallScreens.master(level, pos) : pos;
                 BlockEntity be = level.getBlockEntity(target);

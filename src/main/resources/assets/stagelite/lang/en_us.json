@@ -242,5 +242,8 @@
   "message.stagelite.video_play": "Video: play",
   "message.stagelite.video_pause": "Video: pause",
   "message.stagelite.video_restart": "Video restarted.",
-  "commands.stagelite.no_presentation": "No presentation nearby and no remote linked to one."
+  "commands.stagelite.no_presentation": "No presentation nearby and no remote linked to one.",
+  "gui.stagelite.browser": "Browser",
+  "gui.stagelite.browser_go": "Go",
+  "gui.stagelite.browser_wait": "Loading the browser... (get close to the screen; needs MCEF)"
 }

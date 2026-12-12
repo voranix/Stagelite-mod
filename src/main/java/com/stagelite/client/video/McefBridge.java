@@ -114,6 +114,44 @@ final class McefBridge {
         }
     }
 
+    /** Entrada de mouse/teclado hacia el navegador (coordenadas en pixeles del navegador). */
+    static void input(Object b, int kind, int x, int y, int c, int sx, int sy) {
+        try {
+            switch (kind) {
+                case 1 -> method(b, "sendMouseMove", int.class, int.class).invoke(b, x, y);
+                case 2 -> method(b, "sendMousePress", int.class, int.class, int.class).invoke(b, x, y, c);
+                case 3 -> method(b, "sendMouseRelease", int.class, int.class, int.class).invoke(b, x, y, c);
+                case 4 -> {
+                    double delta = c / 100.0;
+                    try {
+                        method(b, "sendMouseWheel", int.class, int.class, double.class, int.class).invoke(b, x, y, delta, 0);
+                    } catch (NoSuchMethodException e) {
+                        method(b, "sendMouseWheel", int.class, int.class, double.class).invoke(b, x, y, delta);
+                    }
+                }
+                case 5 -> {
+                    setFocus(b);
+                    method(b, "sendKeyPress", int.class, long.class, int.class).invoke(b, x, (long) y, c);
+                }
+                case 6 -> method(b, "sendKeyRelease", int.class, long.class, int.class).invoke(b, x, (long) y, c);
+                case 7 -> {
+                    setFocus(b);
+                    method(b, "sendKeyTyped", char.class, int.class).invoke(b, (char) x, c);
+                }
+                default -> {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void setFocus(Object b) {
+        try {
+            method(b, "setFocus", boolean.class).invoke(b, true);
+        } catch (Throwable ignored) {
+        }
+    }
+
     static void close(Object b) {
         try {
             method(b, "close").invoke(b);

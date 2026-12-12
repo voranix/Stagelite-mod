@@ -104,6 +104,37 @@ public final class VideoScreens {
         return best;
     }
 
+    private static Session sessionAt(net.minecraft.core.BlockPos pos) {
+        for (Map.Entry<StageLightBlockEntity, Session> e : ACTIVE.entrySet()) {
+            if (e.getKey().getBlockPos().equals(pos)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** {textura, ancho, alto} del navegador de esa pantalla, o null si no esta activo. */
+    public static int[] browserInfo(net.minecraft.core.BlockPos pos) {
+        Session s = sessionAt(pos);
+        return s == null || s.browser == null || s.tex < 0 ? null : new int[]{s.tex, s.w, s.h};
+    }
+
+    /** Aplica una entrada (coordenadas normalizadas 0..10000) al navegador de la pantalla. Lo usan el presentador y los demas jugadores. */
+    public static void applyInput(net.minecraft.core.BlockPos pos, int kind, int a, int b, int c) {
+        Session s = sessionAt(pos);
+        if (s == null || s.browser == null) {
+            return;
+        }
+        switch (kind) {
+            case 1, 2, 3 -> McefBridge.input(s.browser, kind, a * s.w / 10000, b * s.h / 10000, c, 0, 0);
+            case 4 -> McefBridge.input(s.browser, 4, a * s.w / 10000, b * s.h / 10000, c, 0, 0);
+            case 5, 6 -> McefBridge.input(s.browser, kind, a, b, c, 0, 0);
+            case 7 -> McefBridge.input(s.browser, 7, a, 0, c, 0, 0);
+            default -> {
+            }
+        }
+    }
+
     /** Boton "Precargar todo" del panel: baja todas las imagenes de la lista en segundo plano. */
     public static void preloadAll(net.minecraft.core.BlockPos pos) {
         PRELOAD_ALL.add(pos);

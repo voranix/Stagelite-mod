@@ -242,5 +242,8 @@
   "message.stagelite.video_play": "Video: play",
   "message.stagelite.video_pause": "Video: pausa",
   "message.stagelite.video_restart": "Video reiniciado.",
-  "commands.stagelite.no_presentation": "No hay ninguna presentación cerca ni un control remoto enlazado a una."
+  "commands.stagelite.no_presentation": "No hay ninguna presentación cerca ni un control remoto enlazado a una.",
+  "gui.stagelite.browser": "Navegador",
+  "gui.stagelite.browser_go": "Ir",
+  "gui.stagelite.browser_wait": "Cargando el navegador... (acércate a la pantalla; necesita MCEF)"
 }

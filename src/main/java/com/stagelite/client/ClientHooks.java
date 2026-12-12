@@ -19,6 +19,14 @@ public final class ClientHooks {
                 new StageLightScreen(pos, FixtureType.byId(typeId), LightData.fromTag(tag)));
     }
 
+    public static void browserInput(com.stagelite.network.BrowserInputPacket m) {
+        if (m.kind == com.stagelite.network.BrowserInputPacket.OPEN) {
+            Minecraft.getInstance().setScreen(new com.stagelite.client.screen.BrowserScreen(m.pos));
+        } else {
+            com.stagelite.client.video.VideoScreens.applyInput(m.pos, m.kind, m.a, m.b, m.c);
+        }
+    }
+
     /** Abre la consola, o si ya esta abierta en ese bloque solo actualiza los datos. */
     public static void openConsole(BlockPos pos, ConsoleSnapshot snap) {
         Minecraft mc = Minecraft.getInstance();
