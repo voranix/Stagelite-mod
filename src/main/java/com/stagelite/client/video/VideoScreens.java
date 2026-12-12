@@ -61,12 +61,19 @@ public final class VideoScreens {
     private static final Set<net.minecraft.core.BlockPos> PRELOAD_ALL = new java.util.HashSet<>();
     private static String hostUrl;
 
-    /** Pagina de presentacion (dos capas con fundido, video con play/pausa) como link data: */
+    /** Pagina de presentacion (dos capas con fundido, video con play/pausa), guardada como archivo local. */
     private static String hostUrl() {
         if (hostUrl == null) {
+            // Se escribe como archivo local (un link data: no deja cargar imagenes/videos de internet) y se abre con file://
             try (java.io.InputStream in = VideoScreens.class.getResourceAsStream("/assets/stagelite/slides/host.html")) {
                 byte[] b = in == null ? new byte[0] : in.readAllBytes();
-                hostUrl = "data:text/html;charset=utf-8;base64," + java.util.Base64.getEncoder().encodeToString(b);
+                java.nio.file.Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve("stagelite");
+                java.nio.file.Files.createDirectories(dir);
+                java.nio.file.Path f = dir.resolve("slides-host.html");
+                if (!java.nio.file.Files.exists(f) || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(f), b)) {
+                    java.nio.file.Files.write(f, b);
+                }
+                hostUrl = f.toUri().toString();
             } catch (java.io.IOException ex) {
                 hostUrl = "about:blank";
             }
