@@ -4,13 +4,13 @@ Mod de **luces de escenario simples** para **Minecraft Forge 1.20.1**, pensado p
 
 Sin DMX ni software externo: color, brillo, efectos, movimiento y programación básica de shows, con un panel de faders como una mesa de luces.
 
-> **Estado: primera versión (0.9.27). El código nunca se ha compilado ni probado en el juego** (se escribió sin acceso a los repositorios de Forge). Es posible que haya que corregir algún error de compilación o detalle visual. Ver "Primer arranque".
+> **Estado: primera versión (0.9.28). El código nunca se ha compilado ni probado en el juego** (se escribió sin acceso a los repositorios de Forge). Es posible que haya que corregir algún error de compilación o detalle visual. Ver "Primer arranque".
 
 ## Obtener el .jar (sin instalar nada)
 
 1. Crea un repositorio en GitHub y sube todo el contenido de esta carpeta.
 2. Ve a la pestaña **Actions**. El workflow **Build StageLite** se ejecuta solo (o pulsa *Run workflow*).
-3. Cuando termine (unos minutos), entra en la ejecución y descarga el artefacto **stagelite-jar**: dentro está `stagelite-0.9.27.jar`.
+3. Cuando termine (unos minutos), entra en la ejecución y descarga el artefacto **stagelite-jar**: dentro está `stagelite-0.9.28.jar`.
 4. Pon ese `.jar` en la carpeta `mods` del servidor **y** de cada jugador (hace falta en ambos lados). Requiere Forge 1.20.1 (47.x).
 
 Si el workflow falla, abre el paso "Compilar": el mensaje dice qué línea corregir. Se puede pegar a Claude Code para que lo arregle.
@@ -27,7 +27,7 @@ Si el workflow falla, abre el paso "Compilar": el mensaje dice qué línea corre
 Se colocan mirando hacia la cara donde haces clic (en el techo apuntan hacia abajo). Son **indestructibles en supervivencia**: solo se quitan en creativo. Los jugadores sin permiso no pueden cambiarlas.
 
 
-## Dispositivos nuevos (0.9.27)
+## Dispositivos nuevos (0.9.28)
 
 Todos se colocan, se abren con clic derecho (solo staff) y se pueden meter en **grupos** (1-99), así que funcionan con la consola, las escenas, los shows y `/stagelite`.
 
@@ -152,7 +152,7 @@ Escenas y shows se guardan con el mundo. Solo afectan a luces **en chunks cargad
 Requisitos: **JDK 17**. El wrapper de Gradle (`gradlew`) no está incluido: abre la carpeta en IntelliJ como proyecto Gradle, o copia `gradlew`, `gradlew.bat` y `gradle/` del MDK oficial de Forge 1.20.1.
 
 ```
-./gradlew build        # genera build/libs/stagelite-0.9.27.jar
+./gradlew build        # genera build/libs/stagelite-0.9.28.jar
 ./gradlew runClient    # abre Minecraft con el mod para probar
 ./gradlew runServer    # servidor de pruebas
 ```
@@ -216,3 +216,25 @@ Sin definir (`All Rights Reserved` en `gradle.properties`). Cámbiala antes de p
 En cualquier pantalla, módulo, TV, marco o proyector puedes pegar **varios links separados por un espacio** (imágenes, videos MP4, YouTube, TikTok). Cada link es una diapositiva. En el panel aparecen **< Anterior** y **Siguiente >** (o las flechas del teclado, AvPág/RePág o la barra espaciadora con el panel abierto) y todos los jugadores ven el cambio al mismo tiempo. Con el control remoto puedes abrir el panel desde lejos.
 
 **Atajo para presentaciones largas:** en vez de pegar 84 links, pega uno solo con `{nn}` y la cantidad, por ejemplo `https://sitio.com/premios/{nn}.jpg 84` (usa 01.jpg, 02.jpg … 84.jpg; con `{n}` sin ceros). Con Mayús las flechas y los botones avanzan de a 10, y los botones -10 / +10 saltan rápido.
+
+### Presentaciones en vivo (gala)
+
+Pon en la pantalla **un solo link a un archivo `.txt`**: cada línea es una diapositiva, en orden. Un video es simplemente otra línea (su propio número).
+
+```
+# lista.txt  (junto a las imágenes; los nombres sin http son relativos a la carpeta del .txt)
+01.jpg
+02.jpg zoom
+03.jpg+03b.jpg+03c.jpg      # animación por pasos: cada "siguiente" muestra la imagen que sigue
+04.webm                     # video con sonido (WebM VP9/Opus o MP4 H.264)
+https://youtu.be/xxxxxxxxxxx
+05.jpg flash ms=600         # transición propia: fade (por defecto), zoom, flash, cut; ms = duración
+```
+
+- **Fundido** corto (0,4 s) entre diapositivas y entre pasos; las imágenes y el siguiente video se **precargan** solos (botón *Precargar todo* para bajarlo todo antes de empezar y releer el .txt).
+- **Play / Pausa / Reiniciar** del video desde el panel. Al dar *play* hay una cuenta atrás (config `videoCountdown`, 3 s) y todos lo ven empezar a la vez; al reanudar es inmediato.
+- **Ir a la diapositiva N**: casilla *Nº* + *Ir* en el panel. El panel muestra la actual y la siguiente.
+- **Comandos del presentador:** `/stagelite slide <n>`, `next`, `prev`, `play`, `pause`, `restart`. Actúan sobre la pantalla enlazada al control remoto que lleves, o la presentación más cercana (128 bloques).
+- **Teclas** (Controles → StageLite, sin abrir el panel): AvPág siguiente, RePág anterior, Inicio play/pausa. En el panel: flechas, espacio y P.
+- **Permiso de presentador:** en `config/stagelite-common.toml`, `presenters = ["Nombre1", "Nombre2"]`. Si hay nombres, solo ellos (y nivel 4) pueden cambiar diapositivas o dar play; los demás con permiso de edición pueden configurar la pantalla pero **no** pasar diapositivas. Si la lista está vacía, vale el permiso de edición normal.
+- Las diapositivas de YouTube/TikTok no tienen fundido (la página se carga entera). Cada jugador necesita MCEF; el servidor no descarga los videos.

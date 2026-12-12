@@ -3,6 +3,9 @@ package com.stagelite.client.screen;
 import com.stagelite.light.FixtureType;
 import com.stagelite.light.LightData;
 import com.stagelite.network.ModNetwork;
+import com.stagelite.video.PresentationControl;
+import com.stagelite.video.SlideManifest;
+import com.stagelite.client.video.VideoScreens;
 import com.stagelite.network.UpdateLightPacket;
 import com.stagelite.client.HologramImages;
 import com.stagelite.network.ImageChunkPacket;
@@ -50,6 +53,7 @@ public class StageLightScreen extends Screen {
 
     private FaderWidget faderR;
     private FaderWidget faderG;
+    private EditBox gotoBox;
     private EditBox urlBox;
     private Component status = Component.empty();
     private FaderWidget faderB;
@@ -260,14 +264,31 @@ public class StageLightScreen extends Screen {
             });
             addRenderableWidget(urlBox);
             if (type.isVideo()) {
+                Tooltip tip = Tooltip.create(Component.translatable("tip.stagelite.slides"));
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.slide_prev"), btn -> slideStep(-1))
-                        .bounds(left, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                        .bounds(left, top + 176, 70, 18).tooltip(tip).build());
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.slide_next"), btn -> slideStep(1))
-                        .bounds(left + 74, top + 176, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                        .bounds(left + 74, top + 176, 70, 18).tooltip(tip).build());
                 addRenderableWidget(Button.builder(Component.literal("-10"), btn -> slideStep(-10))
-                        .bounds(left + 148, top + 176, 28, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                        .bounds(left + 148, top + 176, 28, 18).tooltip(tip).build());
                 addRenderableWidget(Button.builder(Component.literal("+10"), btn -> slideStep(10))
-                        .bounds(left + 178, top + 176, 28, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.slides"))).build());
+                        .bounds(left + 178, top + 176, 28, 18).tooltip(tip).build());
+                int ry = top + 198;
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.play"), btn -> present(PresentationControl.TOGGLE, 0))
+                        .bounds(left, ry, 70, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.play"))).build());
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.restart"), btn -> present(PresentationControl.RESTART, 0))
+                        .bounds(left + 74, ry, 70, 18).build());
+                gotoBox = new EditBox(this.font, left + 150, ry, 36, 18, Component.translatable("gui.stagelite.goto"));
+                gotoBox.setMaxLength(3);
+                gotoBox.setFilter(t -> t.matches("\\d{0,3}"));
+                gotoBox.setHint(Component.literal("N\u00ba"));
+                addRenderableWidget(gotoBox);
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.goto"), btn -> gotoSlide())
+                        .bounds(left + 190, ry, 40, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.goto"))).build());
+                addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.preload"), btn -> {
+                    VideoScreens.preloadAll(livePos());
+                    present(PresentationControl.RELOAD, 0);
+                }).bounds(left + 236, ry, 80, 18).tooltip(Tooltip.create(Component.translatable("tip.stagelite.preload"))).build());
             }
             if (!type.isVideo()) {
                 addRenderableWidget(Button.builder(Component.translatable("gui.stagelite.pick_file"), btn -> pickFile())
@@ -349,20 +370,58 @@ public class StageLightScreen extends Screen {
         }
     }
 
-    /** Pasa de diapositiva (todos los jugadores lo ven). */
+    private BlockPos livePos() {
+        var lv = Minecraft.getInstance().level;
+        return lv != null && type == FixtureType.WALL ? com.stagelite.video.WallScreens.master(lv, pos) : pos;
+    }
+
+    /** Datos reales (los que ve todo el mundo) de la pantalla. */
+    private LightData live() {
+        var lv = Minecraft.getInstance().level;
+        if (lv != null && lv.getBlockEntity(livePos()) instanceof com.stagelite.blockentity.StageLightBlockEntity be) {
+            return be.data;
+        }
+        return data;
+    }
+
+    private void present(int action, int value) {
+        ModNetwork.CHANNEL.sendToServer(new com.stagelite.network.PresentationPacket(livePos(), action, value));
+    }
+
+    /** Siguiente / anterior (con Mayus salta de a 10). */
     private void slideStep(int delta) {
-        int n = LightData.slideUrls(data.url).length;
-        if (n < 2) {
+        if (!SlideManifest.isSlideshow(live().url)) {
             return;
         }
-        data.slide = Mth.clamp(Math.min(data.slide, n - 1) + (hasShiftDown() && Math.abs(delta) == 1 ? delta * 10 : delta), 0, n - 1);
-        commit();
+        if (Math.abs(delta) == 10 || (hasShiftDown() && Math.abs(delta) == 1)) {
+            int step = delta > 0 ? 10 : -10;
+            present(PresentationControl.GOTO, Math.max(1, live().slide + 1 + step));
+        } else {
+            present(delta > 0 ? PresentationControl.NEXT : PresentationControl.PREV, 0);
+        }
+    }
+
+    private void gotoSlide() {
+        if (gotoBox != null && !gotoBox.getValue().isEmpty()) {
+            try {
+                present(PresentationControl.GOTO, Integer.parseInt(gotoBox.getValue()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
     }
 
     @Override
     public boolean keyPressed(int key, int scancode, int mods) {
         // Flechas / AvPag / RePag pasan las diapositivas mientras no se escribe en la casilla
-        if (type.isVideo() && (urlBox == null || !urlBox.isFocused())) {
+        if (type.isVideo() && gotoBox != null && gotoBox.isFocused() && (key == 257 || key == 335)) {
+            gotoSlide();
+            return true;
+        }
+        if (type.isVideo() && (urlBox == null || !urlBox.isFocused()) && (gotoBox == null || !gotoBox.isFocused())) {
+            if (key == 80) {
+                present(PresentationControl.TOGGLE, 0);
+                return true;
+            }
             if (key == 262 || key == 267 || key == 32) {
                 slideStep(1);
                 return true;
@@ -479,7 +538,7 @@ public class StageLightScreen extends Screen {
         this.renderBackground(g);
 
         // Fondo del panel
-        int bottom = top + (type.isVideo() ? 202 : type.usesUrl() ? 190 : 148);
+        int bottom = top + (type.isVideo() ? 224 : type.usesUrl() ? 190 : 148);
         g.fill(left - 8, top - 24, left + PANEL_W + 8, bottom, 0xD0101014);
         g.fill(left - 8, top - 24, left + PANEL_W + 8, top - 23, 0xFF505058);
         g.fill(left - 8, bottom - 1, left + PANEL_W + 8, bottom, 0xFF505058);
@@ -499,11 +558,23 @@ public class StageLightScreen extends Screen {
         }
 
         if (type.isVideo()) {
-            int n = LightData.slideUrls(data.url).length;
-            Component msg = n >= 2
-                    ? Component.translatable("gui.stagelite.slide_label", Math.min(data.slide, n - 1) + 1, n)
-                    : Component.translatable("gui.stagelite.slide_hint");
-            g.drawString(this.font, msg, left + 212, top + 181, n >= 2 ? 0xFFD060 : 0x909098, false);
+            LightData ld = live();
+            List<SlideManifest.Entry> list = SlideManifest.entries(ld.url);
+            Component msg;
+            if (SlideManifest.isManifestUrl(ld.url) && list.isEmpty()) {
+                msg = Component.translatable("gui.stagelite.list_loading");
+            } else if (list.size() >= 2) {
+                int cur = Math.min(ld.slide, list.size() - 1);
+                SlideManifest.Entry e = list.get(cur);
+                String st = e.steps.size() > 1 ? " (" + (Math.min(ld.step, e.steps.size() - 1) + 1) + "/" + e.steps.size() + ")" : "";
+                String next = cur + 1 < list.size() ? String.valueOf(cur + 2) : "-";
+                String vid = e.kind != SlideManifest.Kind.IMAGE
+                        ? "  " + (ld.playing ? (ld.playAt > 0 ? "\u25B6" : "\u25B6") : "\u23F8") : "";
+                msg = Component.translatable("gui.stagelite.slide_now", cur + 1, list.size(), st, next, vid);
+            } else {
+                msg = Component.translatable("gui.stagelite.slide_hint");
+            }
+            g.drawString(this.font, msg, left + 212, top + 181, list.size() >= 2 ? 0xFFD060 : 0x909098, false);
         }
 
         super.render(g, mouseX, mouseY, partialTick);

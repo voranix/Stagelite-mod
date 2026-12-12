@@ -56,6 +56,14 @@ public class LightData {
     /** Presentacion: diapositiva actual (los links de "url" separados por espacio son las diapositivas). */
     public int slide = 0;
     public static final int MAX_SLIDE = 199;
+    /** Paso de animacion dentro de la diapositiva (0..9). */
+    public int step = 0;
+    /** Presentacion: el video esta (o debe estar) reproduciendose. */
+    public boolean playing = false;
+    /** Presentacion: tick del mundo en que arranca el video (para que todos empiecen a la vez). 0 = todavia no arranco. */
+    public long playAt = 0L;
+    /** Presentacion: contador de "reiniciar video". */
+    public int vseq = 0;
 
     public void clamp() {
         color &= 0xFFFFFF;
@@ -72,6 +80,9 @@ public class LightData {
         track = Mth.clamp(track, 0, MAX_TRACK);
         aspect = Mth.clamp(aspect, 0, ASPECTS - 1);
         slide = Mth.clamp(slide, 0, MAX_SLIDE);
+        step = Mth.clamp(step, 0, 9);
+        vseq = Math.floorMod(vseq, 10000);
+        if (playAt < 0) playAt = 0;
         url = cleanUrl(url);
     }
 
@@ -138,6 +149,11 @@ public class LightData {
         return out.toString();
     }
 
+    /** Un solo link valido o "". */
+    public static String cleanSingle(String u) {
+        return u == null ? "" : cleanOneUrl(u.trim());
+    }
+
     /** Solo http/https, sin espacios ni caracteres raros. Si no es valido queda vacio. */
     private static String cleanOneUrl(String u) {
         if (u.matches("local:[0-9a-f]{24}")) {
@@ -169,6 +185,10 @@ public class LightData {
         this.track = o.track;
         this.aspect = o.aspect;
         this.slide = o.slide;
+        this.step = o.step;
+        this.playing = o.playing;
+        this.playAt = o.playAt;
+        this.vseq = o.vseq;
         this.skipAds = o.skipAds;
         this.linked = o.linked;
         this.link = o.link;
@@ -215,6 +235,10 @@ public class LightData {
         t.putInt("track", track);
         t.putInt("aspect", aspect);
         t.putInt("slide", slide);
+        t.putInt("step", step);
+        t.putBoolean("playing", playing);
+        t.putLong("playAt", playAt);
+        t.putInt("vseq", vseq);
         t.putBoolean("skipAds", skipAds);
         t.putBoolean("linked", linked);
         t.putLong("link", link);
@@ -240,6 +264,10 @@ public class LightData {
         if (t.contains("track")) track = t.getInt("track");
         if (t.contains("aspect")) aspect = t.getInt("aspect");
         if (t.contains("slide")) slide = t.getInt("slide");
+        if (t.contains("step")) step = t.getInt("step");
+        if (t.contains("playing")) playing = t.getBoolean("playing");
+        if (t.contains("playAt")) playAt = t.getLong("playAt");
+        if (t.contains("vseq")) vseq = t.getInt("vseq");
         if (t.contains("skipAds")) skipAds = t.getBoolean("skipAds");
         if (t.contains("linked")) linked = t.getBoolean("linked");
         if (t.contains("link")) link = t.getLong("link");

@@ -86,14 +86,37 @@ public final class StageLiteCommands {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
+        java.util.function.Predicate<CommandSourceStack> edit = src -> src.hasPermission(StageLiteConfig.PERMISSION_LEVEL.get());
+        java.util.function.Predicate<CommandSourceStack> present = src -> src.hasPermission(4)
+                || (src.getEntity() instanceof net.minecraft.world.entity.player.Player pl && StageLiteConfig.canPresent(pl));
         dispatcher.register(Commands.literal("stagelite")
-                .requires(src -> src.hasPermission(StageLiteConfig.PERMISSION_LEVEL.get()))
-                .then(Commands.literal("list").executes(ctx -> listLights(ctx.getSource())))
-                .then(Commands.literal("blackout").executes(ctx -> setAll(ctx.getSource(), false)))
-                .then(Commands.literal("on").executes(ctx -> setAll(ctx.getSource(), true)))
-                .then(groupBranch())
-                .then(sceneBranch())
-                .then(showBranch()));
+                .requires(src -> edit.test(src) || present.test(src))
+                .then(Commands.literal("list").requires(edit).executes(ctx -> listLights(ctx.getSource())))
+                .then(Commands.literal("blackout").requires(edit).executes(ctx -> setAll(ctx.getSource(), false)))
+                .then(Commands.literal("on").requires(edit).executes(ctx -> setAll(ctx.getSource(), true)))
+                .then(groupBranch().requires(edit))
+                .then(sceneBranch().requires(edit))
+                .then(showBranch().requires(edit))
+                .then(Commands.literal("slide").requires(present)
+                        .then(Commands.argument("n", IntegerArgumentType.integer(1, LightData.MAX_SLIDE + 1))
+                                .executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.GOTO, IntegerArgumentType.getInteger(ctx, "n")))))
+                .then(Commands.literal("next").requires(present).executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.NEXT, 0)))
+                .then(Commands.literal("prev").requires(present).executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.PREV, 0)))
+                .then(Commands.literal("play").requires(present).executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.PLAY, 0)))
+                .then(Commands.literal("pause").requires(present).executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.PAUSE, 0)))
+                .then(Commands.literal("restart").requires(present).executes(ctx -> present(ctx, com.stagelite.video.PresentationControl.RESTART, 0))));
+    }
+
+    /** /stagelite slide|next|prev|play|pause|restart: maneja la presentacion del control remoto enlazado (o la mas cercana). */
+    private static int present(CommandContext<CommandSourceStack> ctx, int action, int value) throws CommandSyntaxException {
+        net.minecraft.server.level.ServerPlayer p = ctx.getSource().getPlayerOrException();
+        net.minecraft.core.BlockPos t = com.stagelite.video.PresentationControl.findTarget(p);
+        if (t == null) {
+            ctx.getSource().sendFailure(Component.translatable("commands.stagelite.no_presentation"));
+            return 0;
+        }
+        com.stagelite.video.PresentationControl.apply(p, t, action, value);
+        return 1;
     }
 
     // ------------------------------------------------------------------ group

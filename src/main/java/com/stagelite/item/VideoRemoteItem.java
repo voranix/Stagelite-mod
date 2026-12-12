@@ -130,12 +130,13 @@ public class VideoRemoteItem extends Item {
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (!StageLiteConfig.canEdit(sp)) {
+        boolean edit = StageLiteConfig.canEdit(sp);
+        if (!edit && !StageLiteConfig.canPresent(sp)) {
             sp.displayClientMessage(Component.translatable("message.stagelite.no_permission"), true);
             return InteractionResult.FAIL;
         }
         BlockPos linked = linked(stack, level);
-        StageLightBlockEntity aimed = aimedScreen(level, sp);
+        StageLightBlockEntity aimed = edit ? aimedScreen(level, sp) : null;
 
         if (aimed != null && !aimed.getBlockPos().equals(linked)) {
             CompoundTag tag = stack.getOrCreateTag();
@@ -144,7 +145,7 @@ public class VideoRemoteItem extends Item {
             sp.displayClientMessage(Component.translatable("message.stagelite.remote_linked").withStyle(ChatFormatting.GREEN), true);
             return InteractionResult.CONSUME;
         }
-        if (aimed == null && sp.isShiftKeyDown() && linked != null) {
+        if (edit && aimed == null && sp.isShiftKeyDown() && linked != null) {
             stack.getOrCreateTag().remove("Link");
             sp.displayClientMessage(Component.translatable("message.stagelite.remote_unlinked"), true);
             return InteractionResult.CONSUME;

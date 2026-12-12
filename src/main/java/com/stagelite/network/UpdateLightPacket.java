@@ -57,6 +57,13 @@ public class UpdateLightPacket {
             BlockEntity be = level.getBlockEntity(msg.pos);
             if (be instanceof StageLightBlockEntity light) {
                 LightData incoming = LightData.fromTag(msg.tag);
+                // La diapositiva y el video los maneja solo el presentador (con su propio paquete); el panel no los pisa.
+                boolean newUrl = !incoming.url.equals(light.data.url);
+                incoming.slide = newUrl ? 0 : light.data.slide;
+                incoming.step = newUrl ? 0 : light.data.step;
+                incoming.playing = !newUrl && light.data.playing;
+                incoming.playAt = newUrl ? 0L : light.data.playAt;
+                incoming.vseq = light.data.vseq;
                 if (light.type().isFloor() && incoming.group == light.data.group) {
                     // La pista conectada (mismo grupo) se edita junta
                     for (StageLightBlockEntity tile : StageLightBlockEntity.floorCluster(level, msg.pos, light.data.group)) {

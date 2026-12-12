@@ -247,7 +247,7 @@ public class StageLightBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            if (StageLiteConfig.canEdit(serverPlayer)) {
+            if (StageLiteConfig.canEdit(serverPlayer) || (type.isVideo() && StageLiteConfig.canPresent(serverPlayer))) {
                 BlockPos target = type == FixtureType.WALL ? com.stagelite.video.WallScreens.master(level, pos) : pos;
                 BlockEntity be = level.getBlockEntity(target);
                 if (be instanceof StageLightBlockEntity light) {

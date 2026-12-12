@@ -56,6 +56,92 @@ public final class VideoScreens {
         int h;
     }
 
+    private static final String HOST_MARK = "\u0000host";
+    private static final Set<net.minecraft.core.BlockPos> PRELOAD_ALL = new java.util.HashSet<>();
+    private static String hostUrl;
+
+    /** Pagina de presentacion (dos capas con fundido, video con play/pausa) como link data: */
+    private static String hostUrl() {
+        if (hostUrl == null) {
+            try (java.io.InputStream in = VideoScreens.class.getResourceAsStream("/assets/stagelite/slides/host.html")) {
+                byte[] b = in == null ? new byte[0] : in.readAllBytes();
+                hostUrl = "data:text/html;charset=utf-8;base64," + java.util.Base64.getEncoder().encodeToString(b);
+            } catch (java.io.IOException ex) {
+                hostUrl = "about:blank";
+            }
+        }
+        return hostUrl;
+    }
+
+    /** Pantalla de presentacion que maneja este jugador: la del control remoto enlazado o la mas cercana. */
+    public static net.minecraft.core.BlockPos presentationTarget(net.minecraft.world.entity.player.Player p) {
+        var level = p.level();
+        java.util.List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
+        stacks.add(p.getMainHandItem());
+        stacks.addAll(p.getInventory().items);
+        stacks.addAll(p.getInventory().offhand);
+        for (var st : stacks) {
+            if (st.getItem() instanceof com.stagelite.item.VideoRemoteItem) {
+                var l = com.stagelite.item.VideoRemoteItem.linked(st, level);
+                if (l != null) {
+                    return l;
+                }
+            }
+        }
+        net.minecraft.core.BlockPos best = null;
+        double bd = 128.0 * 128.0;
+        for (StageLightBlockEntity be : new ArrayList<>(TRACKED)) {
+            if (be.isRemoved() || be.getLevel() != level || !be.type().isVideo() || !com.stagelite.video.SlideManifest.isSlideshow(be.data.url)) {
+                continue;
+            }
+            double d = be.getBlockPos().distSqr(p.blockPosition());
+            if (d < bd) {
+                bd = d;
+                best = be.getBlockPos();
+            }
+        }
+        return best;
+    }
+
+    /** Boton "Precargar todo" del panel: baja todas las imagenes de la lista en segundo plano. */
+    public static void preloadAll(net.minecraft.core.BlockPos pos) {
+        PRELOAD_ALL.add(pos);
+    }
+
+    private static String q(String s) {
+        return new com.google.gson.JsonPrimitive(s).toString();
+    }
+
+    private static String hostSync(StageLightBlockEntity be, List<com.stagelite.video.SlideManifest.Entry> list, int idx,
+                                   boolean play, int cd, double volume, double rate) {
+        LightData d = be.data;
+        com.stagelite.video.SlideManifest.Entry e = list.get(idx);
+        int step = Math.min(d.step, e.steps.size() - 1);
+        StringBuilder pre = new StringBuilder("[");
+        boolean all = PRELOAD_ALL.contains(be.getBlockPos());
+        int from = all ? 0 : idx;
+        int to = all ? list.size() : Math.min(list.size(), idx + 5);
+        boolean first = true;
+        for (int i = from; i < to; i++) {
+            com.stagelite.video.SlideManifest.Entry x = list.get(i);
+            if (x.kind == com.stagelite.video.SlideManifest.Kind.PAGE || (all && x.kind == com.stagelite.video.SlideManifest.Kind.VIDEO)) {
+                continue;
+            }
+            for (String u : x.steps) {
+                if (!first) {
+                    pre.append(',');
+                }
+                pre.append(q(u));
+                first = false;
+            }
+        }
+        pre.append(']');
+        return "if(window.SL)SL.sync({src:" + q(e.steps.get(step)) + ",kind:" + q(e.kind == com.stagelite.video.SlideManifest.Kind.VIDEO ? "video" : "image")
+                + ",tr:" + q(e.transition) + ",ms:" + e.ms + ",vol:" + String.format(Locale.ROOT, "%.3f", volume)
+                + ",rate:" + String.format(Locale.ROOT, "%.2f", rate) + ",loop:" + d.billboard + ",play:" + play + ",cd:" + cd
+                + ",seq:" + d.vseq + ",pre:" + pre + "});";
+    }
+
     private VideoScreens() {
     }
 
@@ -167,11 +253,23 @@ public final class VideoScreens {
 
         for (StageLightBlockEntity be : wanted) {
             LightData d = be.data;
-            String cur = LightData.currentSlide(d.url, d.slide);
-            String url = normalize(cur);
+            List<com.stagelite.video.SlideManifest.Entry> list = com.stagelite.video.SlideManifest.isSlideshow(d.url)
+                    ? com.stagelite.video.SlideManifest.entries(d.url) : List.of();
+            boolean slideshow = com.stagelite.video.SlideManifest.isSlideshow(d.url);
+            if (slideshow && list.isEmpty()) {
+                continue; // la lista todavia se esta descargando
+            }
+            int idx = list.isEmpty() ? 0 : Math.max(0, Math.min(d.slide, list.size() - 1));
+            boolean host = !list.isEmpty() && list.get(idx).kind != com.stagelite.video.SlideManifest.Kind.PAGE;
+            String cur = list.isEmpty() ? LightData.currentSlide(d.url, d.slide) : host ? HOST_MARK : list.get(idx).steps.get(0);
+            String url = host ? hostUrl() : normalize(cur);
             if (url == null) {
                 continue; // link corto de TikTok: se esta resolviendo
             }
+            long now = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
+            boolean play = !slideshow || (d.playing && now >= d.playAt);
+            int cd = slideshow && d.playing && now < d.playAt ? (int) Math.ceil((d.playAt - now) / 20.0) : 0;
+            int rkey = d.track * 100003 + d.vseq;
             Session s = ACTIVE.get(be);
             if (s == null) {
                 int[] size = browserSize(be);
@@ -185,11 +283,11 @@ public final class VideoScreens {
                 s.h = size[1];
                 s.browser = browser;
                 s.url = cur;
-                s.restart = d.track;
+                s.restart = rkey;
                 ACTIVE.put(be, s);
-            } else if (!s.url.equals(cur) || s.restart != d.track) {
+            } else if (!s.url.equals(cur) || s.restart != rkey) {
                 s.url = cur;
-                s.restart = d.track;
+                s.restart = rkey;
                 s.age = 0;
                 s.lastState = "";
                 McefBridge.load(s.browser, url);
@@ -218,11 +316,18 @@ public final class VideoScreens {
                 sum += sp.type().audioGain() * sp.data.intensity / 100.0 * falloff(com.stagelite.light.SpeakerGeometry.center(sp).distanceTo(eye), sp.data.extra * 8.0);
             }
             double volume = Math.min(1.0, d.intensity / 100.0 * sum);
-            String state = String.format(Locale.ROOT, "%.2f|%.2f|%b|%b", volume, rate(d.speed), d.billboard, d.skipAds);
+            if (host) {
+                // La pagina de presentacion se actualiza siempre (es barato y asi no se pierde nada si aun estaba cargando)
+                if (s.age >= 10) {
+                    McefBridge.js(s.browser, hostSync(be, list, idx, play, cd, volume, rate(d.speed)));
+                }
+                continue;
+            }
+            String state = String.format(Locale.ROOT, "%.2f|%.2f|%b|%b|%b|%d", volume, rate(d.speed), d.billboard, d.skipAds, play, cd);
             if (!state.equals(s.lastState) || s.sinceSend >= 40) {
                 s.lastState = state;
                 s.sinceSend = 0;
-                McefBridge.js(s.browser, script(volume, rate(d.speed), d.billboard, d.skipAds));
+                McefBridge.js(s.browser, script(volume, rate(d.speed), d.billboard, d.skipAds, play, cd));
             }
         }
     }
@@ -277,7 +382,7 @@ public final class VideoScreens {
         return table[Math.max(0, Math.min(9, speed - 1))];
     }
 
-    private static String script(double volume, double rate, boolean loop, boolean skipAds) {
+    private static String script(double volume, double rate, boolean loop, boolean skipAds, boolean play, int cd) {
         return "(function(){if(!document.getElementById('sl-cur')&&document.head){var cs=document.createElement('style');cs.id='sl-cur';"
                 + "cs.textContent='*,*:hover,.ytp-autohide,.ytp-autohide *{cursor:default!important}';document.head.appendChild(cs);}"
                 + "if(location.hostname.indexOf('youtube.com')>=0&&!document.getElementById('sl-style')){"
@@ -301,6 +406,10 @@ public final class VideoScreens {
                 + "if(isFinite(vv.duration)&&vv.duration>0&&vv.currentTime<vv.duration-0.1)vv.currentTime=vv.duration-0.05;}"
                 + "else if(window.__slWasAd&&!ad&&vv){window.__slWasAd=false;vv.muted=window.__slMuted;vv.volume=window.__slVol;vv.playbackRate=window.__slRate;"
                 + "if(vv.paused){var q=vv.play();if(q&&q.catch)q.catch(function(){});}}},250);}"
+                + "var cdEl=document.getElementById('sl-cd');"
+                + "if(" + cd + ">0&&document.body){if(!cdEl){cdEl=document.createElement('div');cdEl.id='sl-cd';"
+                + "cdEl.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;font:bold 40vh Arial;color:#fff;background:rgba(0,0,0,.45);z-index:2147483647';"
+                + "document.body.appendChild(cdEl);}cdEl.textContent='" + cd + "';}else if(cdEl){cdEl.remove();}"
                 + "var v=document.querySelector('video');if(!v)return;"
                 + "window.__slMuted=" + (volume <= 0.001) + ";window.__slVol=" + String.format(Locale.ROOT, "%.3f", Math.max(0, Math.min(1, volume))) + ";window.__slRate=" + String.format(Locale.ROOT, "%.2f", rate) + ";"
                 + "if(window.__slSkip&&window.__slWasAd)return;"
@@ -308,7 +417,9 @@ public final class VideoScreens {
                 + "v.controls=false;v.style.objectFit='contain';"
                 + "v.muted=" + (volume <= 0.001) + ";v.volume=" + String.format(Locale.ROOT, "%.3f", Math.max(0, Math.min(1, volume))) + ";"
                 + "v.playbackRate=" + String.format(Locale.ROOT, "%.2f", rate) + ";v.loop=" + loop + ";"
-                + "if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}})();";
+                + (play ? "if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}"
+                        : "if(!v.paused)v.pause();")
+                + "})();";
     }
 
     private static final Map<String, String> SHORT_TIKTOK = new java.util.concurrent.ConcurrentHashMap<>();
