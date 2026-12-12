@@ -64,6 +64,8 @@ public class UpdateLightPacket {
                 incoming.playing = !newUrl && light.data.playing;
                 incoming.playAt = newUrl ? 0L : light.data.playAt;
                 incoming.vseq = light.data.vseq;
+                incoming.navSeq = light.data.navSeq;
+                incoming.navDir = light.data.navDir;
                 if (light.type().isFloor() && incoming.group == light.data.group) {
                     // La pista conectada (mismo grupo) se edita junta
                     for (StageLightBlockEntity tile : StageLightBlockEntity.floorCluster(level, msg.pos, light.data.group)) {

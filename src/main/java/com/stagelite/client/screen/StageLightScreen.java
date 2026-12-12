@@ -390,7 +390,13 @@ public class StageLightScreen extends Screen {
 
     /** Siguiente / anterior (con Mayus salta de a 10). */
     private void slideStep(int delta) {
+        if (live().url.isBlank()) {
+            return;
+        }
         if (!SlideManifest.isSlideshow(live().url)) {
+            if (Math.abs(delta) == 1) {
+                present(delta > 0 ? PresentationControl.NEXT : PresentationControl.PREV, 0);
+            }
             return;
         }
         if (Math.abs(delta) == 10 || (hasShiftDown() && Math.abs(delta) == 1)) {

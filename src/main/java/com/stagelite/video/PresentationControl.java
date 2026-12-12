@@ -47,7 +47,7 @@ public final class PresentationControl {
         BlockPos best = null;
         double bestD = 128.0 * 128.0;
         for (StageLightBlockEntity be : LightRegistry.all()) {
-            if (be.getLevel() != level || !be.type().isVideo() || !SlideManifest.isSlideshow(be.data.url)) {
+            if (be.getLevel() != level || !be.type().isVideo() || be.data.url.isBlank()) {
                 continue;
             }
             if (be.type() == FixtureType.WALL && !WallScreens.isMaster(level, be.getBlockPos(), WallScreens.facing(be.getBlockState()))) {
@@ -70,6 +70,15 @@ public final class PresentationControl {
             return;
         }
         String url = be.data.url;
+        if (!SlideManifest.isSlideshow(url) && !url.isBlank() && (action == NEXT || action == PREV)) {
+            // Pagina web (por ejemplo Canva): se envia la flecha derecha / izquierda a la pagina de cada jugador
+            LightData d = new LightData();
+            d.copyFrom(be.data);
+            d.navDir = action == NEXT ? 1 : -1;
+            d.navSeq = d.navSeq + 1;
+            be.applyAndSync(d);
+            return;
+        }
         if (!SlideManifest.isSlideshow(url)) {
             player.displayClientMessage(Component.translatable("message.stagelite.not_slideshow"), true);
             return;

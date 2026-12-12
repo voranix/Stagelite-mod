@@ -91,6 +91,21 @@ final class McefBridge {
     }
 
     /** Un clic simulado: Chromium lo cuenta como gesto del usuario y deja reproducir con sonido. */
+    /** Envia una tecla (codigo GLFW, p. ej. 262 = flecha derecha) al navegador; si no se puede, la simula por JavaScript. */
+    static void key(Object b, int glfw, String name) {
+        try {
+            try {
+                method(b, "setFocus", boolean.class).invoke(b, true);
+            } catch (NoSuchMethodException ignored) {
+            }
+            method(b, "sendKeyPress", int.class, long.class, int.class).invoke(b, glfw, 0L, 0);
+            method(b, "sendKeyRelease", int.class, long.class, int.class).invoke(b, glfw, 0L, 0);
+        } catch (Throwable t) {
+            js(b, "(function(){var k=" + glfw + "==262?39:37;['keydown','keyup'].forEach(function(t){var e=new KeyboardEvent(t,{key:'" + name
+                    + "',code:'" + name + "',keyCode:k,which:k,bubbles:true});(document.activeElement||document.body).dispatchEvent(e);document.dispatchEvent(e);});})();");
+        }
+    }
+
     static void click(Object b, int x, int y) {
         try {
             method(b, "sendMousePress", int.class, int.class, int.class).invoke(b, x, y, 0);

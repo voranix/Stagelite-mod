@@ -54,6 +54,7 @@ public final class VideoScreens {
         DisplayPlane plane;
         int w;
         int h;
+        int navSeen = -1;
     }
 
     private static final String HOST_MARK = "\u0000host";
@@ -91,7 +92,7 @@ public final class VideoScreens {
         net.minecraft.core.BlockPos best = null;
         double bd = 128.0 * 128.0;
         for (StageLightBlockEntity be : new ArrayList<>(TRACKED)) {
-            if (be.isRemoved() || be.getLevel() != level || !be.type().isVideo() || !com.stagelite.video.SlideManifest.isSlideshow(be.data.url)) {
+            if (be.isRemoved() || be.getLevel() != level || !be.type().isVideo() || be.data.url.isBlank()) {
                 continue;
             }
             double d = be.getBlockPos().distSqr(p.blockPosition());
@@ -291,6 +292,12 @@ public final class VideoScreens {
                 s.age = 0;
                 s.lastState = "";
                 McefBridge.load(s.browser, url);
+            }
+            if (s.navSeen < 0) {
+                s.navSeen = d.navSeq;
+            } else if (s.navSeen != d.navSeq) {
+                s.navSeen = d.navSeq;
+                McefBridge.key(s.browser, d.navDir > 0 ? 262 : 263, d.navDir > 0 ? "ArrowRight" : "ArrowLeft");
             }
             int[] want = browserSize(be);
             if (want[0] != s.w || want[1] != s.h) {

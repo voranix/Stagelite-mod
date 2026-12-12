@@ -64,6 +64,9 @@ public class LightData {
     public long playAt = 0L;
     /** Presentacion: contador de "reiniciar video". */
     public int vseq = 0;
+    /** Paginas web (Canva, etc.): contador de "flecha" enviada y su direccion (+1 / -1). */
+    public int navSeq = 0;
+    public int navDir = 1;
 
     public void clamp() {
         color &= 0xFFFFFF;
@@ -82,6 +85,8 @@ public class LightData {
         slide = Mth.clamp(slide, 0, MAX_SLIDE);
         step = Mth.clamp(step, 0, 9);
         vseq = Math.floorMod(vseq, 10000);
+        navSeq = Math.floorMod(navSeq, 1000000);
+        navDir = navDir < 0 ? -1 : 1;
         if (playAt < 0) playAt = 0;
         url = cleanUrl(url);
     }
@@ -189,6 +194,8 @@ public class LightData {
         this.playing = o.playing;
         this.playAt = o.playAt;
         this.vseq = o.vseq;
+        this.navSeq = o.navSeq;
+        this.navDir = o.navDir;
         this.skipAds = o.skipAds;
         this.linked = o.linked;
         this.link = o.link;
@@ -239,6 +246,8 @@ public class LightData {
         t.putBoolean("playing", playing);
         t.putLong("playAt", playAt);
         t.putInt("vseq", vseq);
+        t.putInt("navSeq", navSeq);
+        t.putInt("navDir", navDir);
         t.putBoolean("skipAds", skipAds);
         t.putBoolean("linked", linked);
         t.putLong("link", link);
@@ -268,6 +277,8 @@ public class LightData {
         if (t.contains("playing")) playing = t.getBoolean("playing");
         if (t.contains("playAt")) playAt = t.getLong("playAt");
         if (t.contains("vseq")) vseq = t.getInt("vseq");
+        if (t.contains("navSeq")) navSeq = t.getInt("navSeq");
+        if (t.contains("navDir")) navDir = t.getInt("navDir");
         if (t.contains("skipAds")) skipAds = t.getBoolean("skipAds");
         if (t.contains("linked")) linked = t.getBoolean("linked");
         if (t.contains("link")) link = t.getLong("link");
