@@ -242,7 +242,11 @@ public final class VideoScreens {
             closeAll();
             return;
         }
-        if ((TRACKED.isEmpty() && ACTIVE.isEmpty()) || !McefBridge.available()) {
+        if (!McefBridge.available()) {
+            imageTick(mc);
+            return;
+        }
+        if (TRACKED.isEmpty() && ACTIVE.isEmpty()) {
             return;
         }
         Vec3 eye = mc.player.getEyePosition();
@@ -573,8 +577,127 @@ public final class VideoScreens {
 
     // ------------------------------------------------------------------ dibujado
 
+    // ------------------------------------------------------------------ sin MCEF: solo imagenes de las diapositivas
+
+    private static final class Fade {
+        String cur = "";
+        String prev = "";
+        long t0;
+        int ms = 400;
+        DisplayPlane plane;
+    }
+
+    private static final Map<StageLightBlockEntity, Fade> IMG = new HashMap<>();
+
+    /** Jugadores sin MCEF: las diapositivas que son imagenes se descargan con Java y se dibujan igual (sin videos ni paginas). */
+    private static void imageTick(Minecraft mc) {
+        IMG.keySet().removeIf(b -> b.isRemoved() || b.getLevel() != mc.level);
+        if (!ClientConfig.VIDEOS_ENABLED.get() || mc.level.getGameTime() % 5 != 0 || TRACKED.isEmpty()) {
+            if (TRACKED.isEmpty()) {
+                IMG.clear();
+            }
+            return;
+        }
+        Vec3 eye = mc.player.getEyePosition();
+        List<StageLightBlockEntity> near = new ArrayList<>();
+        for (StageLightBlockEntity be : new ArrayList<>(TRACKED)) {
+            if (be.isRemoved() || be.getLevel() != mc.level || !be.data.on || !com.stagelite.video.SlideManifest.isSlideshow(be.data.url)) {
+                continue;
+            }
+            DisplayPlane plane = DisplayPlane.of(mc.level, be);
+            if (plane != null && plane.center.distanceTo(eye) <= be.data.length + 16) {
+                near.add(be);
+                IMG.computeIfAbsent(be, k -> new Fade()).plane = plane;
+            }
+        }
+        IMG.keySet().retainAll(near);
+        near.sort((a, b) -> Double.compare(IMG.get(a).plane.center.distanceToSqr(eye), IMG.get(b).plane.center.distanceToSqr(eye)));
+        for (int i = 2; i < near.size(); i++) {
+            IMG.remove(near.get(i));
+        }
+        for (Map.Entry<StageLightBlockEntity, Fade> en : IMG.entrySet()) {
+            List<com.stagelite.video.SlideManifest.Entry> list = com.stagelite.video.SlideManifest.entries(en.getKey().data.url);
+            if (list.isEmpty()) {
+                continue;
+            }
+            LightData d = en.getKey().data;
+            int idx = Math.max(0, Math.min(d.slide, list.size() - 1));
+            com.stagelite.video.SlideManifest.Entry e = list.get(idx);
+            Fade f = en.getValue();
+            String want = e.kind == com.stagelite.video.SlideManifest.Kind.IMAGE
+                    ? e.steps.get(Math.min(d.step, e.steps.size() - 1)) : "";
+            if (!want.equals(f.cur)) {
+                f.prev = f.cur;
+                f.cur = want;
+                f.t0 = System.currentTimeMillis();
+                f.ms = "cut".equals(e.transition) ? 0 : e.ms;
+            }
+            // precarga: lo que sigue
+            for (int k = idx; k < Math.min(list.size(), idx + 3); k++) {
+                com.stagelite.video.SlideManifest.Entry x = list.get(k);
+                if (x.kind == com.stagelite.video.SlideManifest.Kind.IMAGE) {
+                    SlideImages.get(x.steps.get(0));
+                }
+            }
+            if (!want.isEmpty()) {
+                SlideImages.get(want);
+            }
+        }
+    }
+
+    private static void drawImages(RenderLevelStageEvent event) {
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        long now = System.currentTimeMillis();
+        for (Map.Entry<StageLightBlockEntity, Fade> en : IMG.entrySet()) {
+            Fade f = en.getValue();
+            if (f.plane == null || f.cur.isEmpty()) {
+                continue;
+            }
+            net.minecraft.resources.ResourceLocation cur = SlideImages.get(f.cur);
+            if (cur == null) {
+                continue;
+            }
+            float a = f.ms <= 0 ? 1f : Math.min(1f, (now - f.t0) / (float) f.ms);
+            net.minecraft.resources.ResourceLocation prev = a < 1f && !f.prev.isEmpty() ? SlideImages.get(f.prev) : null;
+            pose.pushPose();
+            pose.translate(-cam.x, -cam.y, -cam.z);
+            Matrix4f m = pose.last().pose();
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.disableCull();
+            RenderSystem.enableDepthTest();
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            if (prev != null) {
+                quad(m, f.plane, prev, 1f, 0f);
+            }
+            quad(m, f.plane, cur, prev != null ? a : 1f, prev != null ? 0.0005f : 0f);
+            RenderSystem.disableBlend();
+            RenderSystem.enableCull();
+            pose.popPose();
+        }
+    }
+
+    private static void quad(Matrix4f m, DisplayPlane pl, net.minecraft.resources.ResourceLocation tex, float alpha, float lift) {
+        RenderSystem.setShaderTexture(0, tex);
+        BufferBuilder bb = Tesselator.getInstance().getBuilder();
+        bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        Vec3 rr = pl.right.scale(pl.hw);
+        Vec3 uu = pl.up.scale(pl.hh);
+        Vec3 c = pl.center.add(pl.normal.scale(lift));
+        int al = (int) (alpha * 255);
+        bb.vertex(m, (float) (c.x - rr.x + uu.x), (float) (c.y - rr.y + uu.y), (float) (c.z - rr.z + uu.z)).uv(0f, 0f).color(255, 255, 255, al).endVertex();
+        bb.vertex(m, (float) (c.x + rr.x + uu.x), (float) (c.y + rr.y + uu.y), (float) (c.z + rr.z + uu.z)).uv(1f, 0f).color(255, 255, 255, al).endVertex();
+        bb.vertex(m, (float) (c.x + rr.x - uu.x), (float) (c.y + rr.y - uu.y), (float) (c.z + rr.z - uu.z)).uv(1f, 1f).color(255, 255, 255, al).endVertex();
+        bb.vertex(m, (float) (c.x - rr.x - uu.x), (float) (c.y - rr.y - uu.y), (float) (c.z - rr.z - uu.z)).uv(0f, 1f).color(255, 255, 255, al).endVertex();
+        Tesselator.getInstance().end();
+    }
+
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && !IMG.isEmpty() && !McefBridge.available()) {
+            drawImages(event);
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || ACTIVE.isEmpty()) {
             return;
         }

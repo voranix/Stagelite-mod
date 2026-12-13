@@ -181,7 +181,7 @@ public final class SlideManifest {
         });
     }
 
-    private static boolean safeHost(URI uri) throws Exception {
+    public static boolean safeHost(URI uri) throws Exception {
         String host = uri.getHost();
         if (host == null) {
             return false;
